@@ -4,7 +4,7 @@ metadata:
   name: bulletin-board-service
   namespace: bulletin-board
 spec:
-  type: ClusterIP
+  type: LoadBalancer
   selector:
     app: bulletin-board
   ports:
@@ -12,3 +12,4 @@ spec:
       port: 80
       targetPort: nginx-http
       protocol: TCP
+      nodePort: 30080

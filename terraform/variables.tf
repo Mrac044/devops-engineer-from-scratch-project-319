@@ -59,7 +59,7 @@ variable "node_platform_id" {
 
 variable "node_count" {
   type        = number
-  default     = 1
+  default     = 2
   description = "Count kubernetes worker nodes"
 }
 

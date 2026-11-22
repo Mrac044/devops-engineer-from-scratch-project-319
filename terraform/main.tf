@@ -66,6 +66,25 @@ resource "yandex_vpc_security_group_rule" "k8s_https" {
   description = "HTTPS from internet"
 }
 
+resource "yandex_vpc_security_group_rule" "k8s_nodeports" {
+  security_group_binding = yandex_vpc_security_group.k8s.id
+  direction              = "ingress"
+  description            = "NodePort range for services published via Network Load Balancer"
+  protocol               = "TCP"
+  port                   = 30080
+  v4_cidr_blocks         = ["0.0.0.0/0"]
+}
+
+resource "yandex_vpc_security_group_rule" "k8s_lb_healthchecks" {
+  security_group_binding = yandex_vpc_security_group.k8s.id
+  direction              = "ingress"
+  description            = "Network Load Balancer health checks"
+  protocol               = "TCP"
+  from_port              = 0
+  to_port                = 65535
+  predefined_target      = "loadbalancer_healthchecks"
+}
+
 resource "yandex_vpc_security_group_rule" "mdb_ingress" {
   security_group_binding = yandex_vpc_security_group.mdb.id
 
@@ -111,6 +130,12 @@ resource "yandex_resourcemanager_folder_iam_member" "k8s_public_admin" {
   member    = "serviceAccount:${yandex_iam_service_account.k8s.id}"
 }
 
+resource "yandex_resourcemanager_folder_iam_member" "k8s_load-balancer_editot" {
+  folder_id = var.yc_folder_id
+  role      = "load-balancer.editor"
+  member    = "serviceAccount:${yandex_iam_service_account.k8s.id}"
+}
+
 resource "yandex_resourcemanager_folder_iam_member" "nodes_images_puller" {
   folder_id = var.yc_folder_id
   role      = "container-registry.images.puller"
@@ -122,10 +147,21 @@ resource "yandex_iam_service_account" "app" {
   description = "Service account for bulletin board application"
 }
 
+resource "yandex_iam_service_account" "monium_collector" {
+  name        = "bulletin-board-monium-collector"
+  description = "Service account for sending Kubernetes telemetry to Monium"
+}
+
 resource "yandex_resourcemanager_folder_iam_member" "app_storage_editor" {
   folder_id = var.yc_folder_id
   role      = "storage.editor"
   member    = "serviceAccount:${yandex_iam_service_account.app.id}"
+}
+
+resource "yandex_resourcemanager_folder_iam_member" "monium_telemetry_writer" {
+  folder_id = var.yc_folder_id
+  role      = "monium.telemetry.writer"
+  member    = "serviceAccount:${yandex_iam_service_account.monium_collector.id}"
 }
 
 resource "yandex_iam_service_account_static_access_key" "app" {
@@ -275,3 +311,4 @@ resource "yandex_kubernetes_node_group" "workers" {
 resource "yandex_storage_bucket" "app" {
   bucket = "bulletin-board-s3"
 }
+

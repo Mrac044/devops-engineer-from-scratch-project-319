@@ -25,6 +25,11 @@ output "s3_endpoint" {
   value       = "https://storage.yandexcloud.net"
 }
 
+output "monium_project" {
+  description = "Monium project name for this folder"
+  value       = "folder__${var.yc_folder_id}"
+}
+
 output "database_host" {
   description = "Read-write endpoint for the Managed PostgreSQL cluster"
   value       = "c-${module.yandex_postgresql.cluster_id}.rw.mdb.yandexcloud.net"

@@ -52,10 +52,33 @@ Terraform-код находится в директории `terraform/`.
 
 ### Применение kubernetes
 
+Перед применением нужно указать api для kubernetes
+
+Удалить старую конфигурацию:
+`rm -rf ~/.kube/config`
+
+Нужно сгенерировать новую, готовые команды можно найти в разделе управления кластером, или вручную:
+
+- Узнать cluster ID: `yc managed-kubernetes cluster list`
+- Сгенерировать конфиг: `yc managed-kubernetes cluster get-credentials --id < CLUSTER ID > --external`
+- Проверить связь: `kubectl get pods`
+
+> Вывод должен быть: `No resources found in default namespace.` (если вы только построили инфрастуктуру, k8s у вас будет пуст)
+
 Применить манифесты:
-`make deploy`
+`make k8s-apply`
 
 > Команда генерирует `.env` файл через terraform outputs и подставляет их значения в configmap и secret
+
+### Yandex Monium (observability)
+
+Unified agent ставится контейнером в под с приложением и nginx, собирает метрики приложения и инстанса
+
+Переменные окружения:
+
+    MONIUM_PROJECT — проект Monium, например folder__<идентификатор_каталога>.
+    MONIUM_API_KEY — API-ключ с правом записи телеметрии.
+
 
 ---
 

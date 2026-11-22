@@ -9,7 +9,7 @@ docker-run:
 docker-stop:
 	docker stop bulletin-board
 
-.PHONY: terraform-syntax terraform-plan terraform-check terraform-apply terraform-destroy envfile configmap secret deploy
+.PHONY: terraform-syntax terraform-plan terraform-check terraform-apply terraform-destroy envfile configmap secret deploy k8s-secret k9s-secret
 
 PROJECT_ROOT := $(CURDIR)
 TF_DIR := $(PROJECT_ROOT)/terraform
@@ -42,31 +42,30 @@ terraform-apply:
 terraform-destroy:
 	cd "$(TF_DIR)" && terraform destroy
 
+# requires kubectl config
 k8s-configmap: envfile
 	@set -eu; \
 	command -v kubectl >/dev/null; \
 	command -v envsubst >/dev/null; \
-	set -a; \
-	. "$(PROJECT_ROOT)/.env"; \
-	set +a; \
+	while IFS='=' read -r key value; do export "$$key=$$value"; done < "$(PROJECT_ROOT)/.env"; \
 	export DB_HOST DB_NAME S3_BUCKET S3_REGION S3_ENDPOINT; \
-	envsubst '$${DB_HOST} $${DB_NAME} $${S3_BUCKET} $${S3_REGION} $${S3_ENDPOINT}' < "$(K8S_DIR)/app-configmap.yml" | kubectl apply -f -
+	envsubst '$${DB_HOST} $${DB_NAME} $${S3_BUCKET} $${S3_REGION} $${S3_ENDPOINT}' < "$(K8S_DIR)/templates/app-configmap.yml.tpl" | kubectl apply -f -
 
-k9s-secret: envfile
+k8s-secret: envfile
 	@set -eu; \
 	command -v kubectl >/dev/null; \
 	command -v envsubst >/dev/null; \
-	set -a; \
-	. "$(PROJECT_ROOT)/.env"; \
-	set +a; \
+	while IFS='=' read -r key value; do export "$$key=$$value"; done < "$(PROJECT_ROOT)/.env"; \
 	export DB_USERNAME DB_PASSWORD S3_ACCESS_KEY S3_SECRET_KEY; \
 	envsubst '$${DB_USERNAME} $${DB_PASSWORD} $${S3_ACCESS_KEY} $${S3_SECRET_KEY}' < "$(K8S_DIR)/templates/secret.yml.tpl" | kubectl apply -f -
 
 k8s-apply: envfile
+	make envfile
 	kubectl apply -f "$(K8S_DIR)/namespace.yml"
 	$(MAKE) k8s-configmap
-	$(MAKE) k9s-secret
+	$(MAKE) k8s-secret
 	kubectl apply -f "$(K8S_DIR)/deployment.yml"
 	kubectl apply -f "$(K8S_DIR)/service.yml"
 	kubectl apply -f "$(K8S_DIR)/nginx-configmap.yml"
+	kubectl apply -f "$(K8S_DIR)/PodDisruptionBudget.yml"
 

@@ -4,7 +4,7 @@ metadata:
   name: bulletin-board-deployment
   namespace: bulletin-board
 spec:
-  replicas: 1
+  replicas: 2
 
   strategy:
     type: RollingUpdate
@@ -23,6 +23,9 @@ spec:
 
     spec:
       containers:
+        
+        # Application
+
         - name: app
           image: mrac04/bulletin-board:latest
           imagePullPolicy: Always
@@ -35,7 +38,7 @@ spec:
 
           envFrom:
             - configMapRef:
-                name: bulletin-board-config
+                name: app-config
             - secretRef:
                 name: bulletin-board-secret
 
@@ -60,6 +63,8 @@ spec:
               port: management
             initialDelaySeconds: 60
             periodSeconds: 20
+
+        # Nginx reverse proxy
 
         - name: nginx
           image: nginx:stable
@@ -93,8 +98,8 @@ spec:
               port: nginx-http
             initialDelaySeconds: 10
             periodSeconds: 20
-
       volumes:
         - name: nginx-config
           configMap:
             name: nginx-config
+        

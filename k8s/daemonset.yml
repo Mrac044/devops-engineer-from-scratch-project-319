@@ -1,0 +1,43 @@
+# Monium unified agent
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: unified-agent-daemonset
+  namespace: bulletin-board
+  labels:
+    app: unified-agent
+
+spec:
+  selector:
+    matchLabels:
+      app: unified-agent
+  template:
+    metadata:
+      labels:
+        app: unified-agent
+    spec:
+      containers:
+        - name: unified-agent
+          image: cr.yandex/yc/unified-agent:latest
+          ports:
+            - name: status-agent
+              containerPort: 16241
+
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          
+      volumes:
+        - name: proc
+          hostPath:
+            path: /proc
+            type: Directory
+        - name: sys
+          hostPath:
+            path: /sys
+            type: Directory
+
