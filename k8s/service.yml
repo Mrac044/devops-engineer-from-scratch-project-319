@@ -13,3 +13,6 @@ spec:
       targetPort: nginx-http
       protocol: TCP
       nodePort: 30080
+    - name: management
+      port: 9090
+      targetPort: management
