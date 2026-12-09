@@ -44,6 +44,43 @@ resource "yandex_vpc_security_group" "mdb" {
   folder_id = var.yc_folder_id
 }
 
+resource "yandex_vpc_security_group_rule" "k8s_self" {
+  security_group_binding = yandex_vpc_security_group.k8s.id
+  direction              = "ingress"
+  description            = "Allow all traffic within the Kubernetes security group"
+  protocol               = "ANY"
+  from_port              = 0
+  to_port                = 65535
+  predefined_target      = "self_security_group"
+}
+
+resource "yandex_vpc_security_group_rule" "k8s_internal_icmp" {
+  security_group_binding = yandex_vpc_security_group.k8s.id
+  direction              = "ingress"
+  description            = "Allow ICMP from internal cloud networks for node health checks"
+  protocol               = "ICMP"
+  v4_cidr_blocks         = ["10.0.0.0/8"]
+}
+
+resource "yandex_vpc_security_group_rule" "k8s_pod_service_cidrs" {
+  security_group_binding = yandex_vpc_security_group.k8s.id
+  direction              = "ingress"
+  description            = "Allow all traffic from Kubernetes pod and service networks"
+  protocol               = "ANY"
+  from_port              = 0
+  to_port                = 65535
+  v4_cidr_blocks         = ["10.20.0.0/16", "10.30.0.0/16"]
+}
+
+resource "yandex_vpc_security_group_rule" "k8s_internal_api" {
+  security_group_binding = yandex_vpc_security_group.k8s.id
+  direction              = "ingress"
+  description            = "Allow Kubernetes API access from the worker subnet"
+  protocol               = "TCP"
+  port                   = 6443
+  v4_cidr_blocks         = ["10.10.0.0/24"]
+}
+
 resource "yandex_vpc_security_group_rule" "k8s_http" {
   security_group_binding = yandex_vpc_security_group.k8s.id
 
@@ -106,7 +143,7 @@ resource "yandex_vpc_security_group_rule" "k8s_egress" {
   description = "Allow outbound traffic"
 }
 
-# Service mdb and mk8s accounts
+# Service mdb and mk8s accounts (and monium rights)
 
 resource "yandex_iam_service_account" "k8s" {
   name = "k8s"
@@ -147,11 +184,6 @@ resource "yandex_iam_service_account" "app" {
   description = "Service account for bulletin board application"
 }
 
-resource "yandex_iam_service_account" "monium_collector" {
-  name        = "bulletin-board-monium-collector"
-  description = "Service account for sending Kubernetes telemetry to Monium"
-}
-
 resource "yandex_resourcemanager_folder_iam_member" "app_storage_editor" {
   folder_id = var.yc_folder_id
   role      = "storage.editor"
@@ -161,7 +193,7 @@ resource "yandex_resourcemanager_folder_iam_member" "app_storage_editor" {
 resource "yandex_resourcemanager_folder_iam_member" "monium_telemetry_writer" {
   folder_id = var.yc_folder_id
   role      = "monium.telemetry.writer"
-  member    = "serviceAccount:${yandex_iam_service_account.monium_collector.id}"
+  member    = "serviceAccount:${yandex_iam_service_account.k8s_nodes.id}"
 }
 
 resource "yandex_iam_service_account_static_access_key" "app" {
@@ -310,5 +342,445 @@ resource "yandex_kubernetes_node_group" "workers" {
 
 resource "yandex_storage_bucket" "app" {
   bucket = "bulletin-board-s3"
+}
+
+# Monium dashboards
+
+data "yandex_compute_instance_group" "k8s_nodes" {
+  instance_group_id = yandex_kubernetes_node_group.workers.instance_group_id
+}
+
+  # CPU
+resource "yandex_monitoring_dashboard" "cpu_dashboard" {
+  name        = "nodes-cpu-resource"
+  description = "Nodes CPU Usage"
+  title       = "CPU Cluster Usage"
+  folder_id   = var.yc_folder_id
+
+  parametrization {
+    selectors = "project=\"folder__${var.yc_folder_id}\", service=\"__managed-kubernetes__\", cluster_id=\"${yandex_kubernetes_cluster.k8s.id}\""
+    parameters {
+      id          = "node"
+      title       = "Node"
+      description = "Choose node for view"
+      label_values {
+        label_key       = "node"
+        selectors       = "project=\"folder__${var.yc_folder_id}\", service=\"__managed-kubernetes__\", cluster_id=\"${yandex_kubernetes_cluster.k8s.id}\""
+        folder_id       = var.yc_folder_id
+        multiselectable = true
+      }
+    }
+  }
+
+  widgets {
+    chart {
+      description    = "CPU Nodes Usage"
+      title          = "CPU Usage, %"
+      display_legend = true
+
+      queries {
+        downsampling {
+          disabled         = false
+          gap_filling      = "GAP_FILLING_NULL"
+          grid_aggregation = "GRID_AGGREGATION_AVG"
+          max_points       = 100
+        }
+        target {
+          text_mode = true
+          query     = <<-EOT
+    non_negative_derivative(
+      {project="folder__b1g9mu82ledrgsplj3oi",
+       service="__managed-kubernetes__",
+       name="node.cpu.core_usage_time",
+      cluster_id="catb94hlbl601vlkk22u",
+       node=~"cl1skqn7bqg42emmrui3-awar"}
+    ) / {project="folder__b1g9mu82ledrgsplj3oi",
+         service="__managed-kubernetes__",
+         name="node.cpu.total_cores",
+         cluster_id="catb94hlbl601vlkk22u",
+         node=~"cl1skqn7bqg42emmrui3-awar"} * 100
+  EOT
+        }
+      }
+
+      visualization_settings {
+        type = "VISUALIZATION_TYPE_LINE"
+        yaxis_settings {
+          left {
+            min         = 0
+            title       = "CPU usage, %"
+            precision   = 2
+            type        = "YAXIS_TYPE_LINEAR"
+            unit_format = "UNIT_PERCENT"
+          }
+        }
+      }
+    }
+    position {
+      h = 15
+      w = 25
+      x = 0
+      y = 0
+    }
+  }
+}
+
+  # Memory
+resource "yandex_monitoring_dashboard" "memory_dashboard" {
+  name        = "nodes-memory-resource"
+  description = "Nodes Memory Usage"
+  title       = "Memory Cluster Usage"
+  folder_id   = var.yc_folder_id
+
+  parametrization {
+  selectors = "project=\"folder__${var.yc_folder_id}\", service=\"__managed-kubernetes__\", cluster_id=\"${yandex_kubernetes_cluster.k8s.id}\""
+  parameters {
+    id          = "node"
+    title       = "Node"
+    description = "Choose node for view"
+    label_values {
+      label_key       = "node"
+      selectors       = "project=\"folder__${var.yc_folder_id}\", service=\"__managed-kubernetes__\", cluster_id=\"${yandex_kubernetes_cluster.k8s.id}\""
+      folder_id       = var.yc_folder_id
+      multiselectable = true
+    }
+  }
+}
+  # BROKING
+  # widgets {
+  #   chart {
+  #     description    = "Memory Nodes Usage"
+  #     title          = "Memory Usage, bytes"
+  #     display_legend = true
+
+  #     queries {
+  #       downsampling {
+  #         disabled         = false
+  #         gap_filling      = "GAP_FILLING_NULL"
+  #         grid_aggregation = "GRID_AGGREGATION_AVG"
+  #         max_points       = 100
+  #       }
+  #       target {
+  #         query = "{name=\"node.memory.used_bytes\", service=\"managed-kubernetes\", cluster_id=\"${yandex_kubernetes_cluster.k8s.id}\", node=~\"$node\"}"
+  #       }
+  #     }
+
+  #     queries {
+  #       downsampling {
+  #         disabled         = false
+  #         gap_filling      = "GAP_FILLING_NULL"
+  #         grid_aggregation = "GRID_AGGREGATION_AVG"
+  #         max_points       = 100
+  #       }
+  #       target {
+  #         query = "{name=\"node.memory.total_bytes\", service=\"managed-kubernetes\", cluster_id=\"${yandex_kubernetes_cluster.k8s.id}\", node=~\"$node\"}"
+  #       }
+  #     }
+
+  #     visualization_settings {
+  #       type = "VISUALIZATION_TYPE_LINE"
+  #       yaxis_settings {
+  #         left {
+  #           min         = 0
+  #           title       = "Memory, bytes"
+  #           precision   = 2
+  #           type        = "YAXIS_TYPE_LINEAR"
+  #           unit_format = "UNIT_BYTES_IEC_PER_SECOND"
+  #         }
+  #       }
+  #     }
+  #   }
+  #   position {
+  #     h = 50
+  #     w = 100
+  #     x = 0
+  #     y = 0
+  #   }
+  # }
+
+
+  widgets {
+    chart {
+      description    = "CPU Nodes Usage"
+      title          = "CPU Usage, %"
+      display_legend = true
+
+      queries {
+        downsampling {
+          disabled         = false
+          gap_filling      = "GAP_FILLING_NULL"
+          grid_aggregation = "GRID_AGGREGATION_AVG"
+          max_points       = 100
+        }
+        target {
+          text_mode = true
+          query     = <<-EOT
+            A: {project="folder__${var.yc_folder_id}", service="managed-kubernetes", name="node.cpu.core_usage_time", cluster_id="${yandex_kubernetes_cluster.k8s.id}", node="{{node}}"}
+            B: {project="folder__${var.yc_folder_id}", service="managed-kubernetes", name="node.cpu.total_cores", cluster_id="${yandex_kubernetes_cluster.k8s.id}", node="{{node}}"}
+            C: non_negative_derivative(A) / B / 10
+          EOT
+        }
+      }
+
+      visualization_settings {
+        type = "VISUALIZATION_TYPE_LINE"
+        yaxis_settings {
+          left {
+            min         = 0
+            title       = "CPU usage, %"
+            precision   = 2
+            type        = "YAXIS_TYPE_LINEAR"
+            unit_format = "UNIT_PERCENT"
+          }
+        }
+      }
+    }
+    position {
+      h = 50
+      w = 50
+      x = 0
+      y = 0
+    }
+  }
+}
+
+  # Available pods
+resource "yandex_monitoring_dashboard" "pods_dashboard" {
+  name        = "pods-count"
+  description = "Pods count"
+  title       = "Pods Count"
+  folder_id   = var.yc_folder_id
+
+  parametrization {
+    selectors = "project=\"folder__${var.yc_folder_id}\", service=\"__managed-kubernetes__\", cluster_id=\"${yandex_kubernetes_cluster.k8s.id}\""
+    parameters {
+      id          = "namespace"
+      title       = "Namespace"
+      description = "Choose namespace"
+      label_values {
+        label_key       = "namespace"
+        selectors       = "project=\"folder__${var.yc_folder_id}\", service=\"__managed-kubernetes__\", cluster_id=\"${yandex_kubernetes_cluster.k8s.id}\""
+        folder_id       = var.yc_folder_id
+        multiselectable = true
+      }
+    }
+  }
+
+  widgets {
+    chart {
+      description    = "Running pods (current count)"
+      title          = "Pods count"
+      display_legend = false
+      freeze         = "FREEZE_DURATION_HOUR"
+
+      queries {
+        downsampling {
+          disabled         = false
+          gap_filling      = "GAP_FILLING_PREVIOUS"
+          grid_aggregation = "GRID_AGGREGATION_LAST"
+          max_points       = 1
+        }
+        target {
+          text_mode = true
+          query     = <<-EOT
+            series_count(
+              {project="folder__${var.yc_folder_id}",
+              service="__managed-kubernetes__",
+              name="pod.memory.used_bytes",
+              cluster_id="${yandex_kubernetes_cluster.k8s.id}",
+              namespace=~"{{namespace}}"}
+            )
+          EOT
+        }
+      }
+
+      visualization_settings {
+        type = "VISUALIZATION_TYPE_POINTS"
+        yaxis_settings {
+          left {
+            min         = 0
+            title       = "Pods"
+            precision   = 0
+            type        = "YAXIS_TYPE_LINEAR"
+            unit_format = "UNIT_NONE"
+          }
+        }
+      }
+    }
+    position {
+      h = 15
+      w = 25
+      x = 0
+      y = 0
+    }
+  }
+}
+
+resource "yandex_monitoring_dashboard" "application_dashboard" {
+  name        = "bulletin-board-application"
+  description = "Application latency, server errors, container restarts, and logs"
+  title       = "Bulletin Board Application"
+  folder_id   = var.yc_folder_id
+
+  widgets {
+    chart {
+      description    = "Average HTTP request latency from Prometheus histogram sum/count"
+      title          = "Average request latency, seconds"
+      display_legend = true
+
+      queries {
+        downsampling {
+          disabled         = false
+          gap_filling      = "GAP_FILLING_NULL"
+          grid_aggregation = "GRID_AGGREGATION_AVG"
+          max_points       = 100
+        }
+        target {
+          text_mode = true
+          query     = <<-EOT
+            non_negative_derivative({
+              project="folder__${var.yc_folder_id}",
+              cluster="default",
+              service="custom",
+              name="app_http_server_requests_seconds_sum"
+            }) / non_negative_derivative({
+              project="folder__${var.yc_folder_id}",
+              cluster="default",
+              service="custom",
+              name="app_http_server_requests_seconds_count"
+            })
+          EOT
+        }
+      }
+
+      visualization_settings {
+        type = "VISUALIZATION_TYPE_LINE"
+        yaxis_settings {
+          left {
+            min       = 0
+            title     = "Seconds"
+            precision = 3
+            type        = "YAXIS_TYPE_LINEAR"
+            unit_format = "UNIT_NONE"
+          }
+        }
+      }
+    }
+    position {
+      h = 15
+      w = 49
+      x = 0
+      y = 0
+    }
+  }
+  # BROKING
+  # widgets {
+  #   chart {
+  #     description    = "HTTP 5xx responses per second"
+  #     title          = "5xx responses / second"
+  #     display_legend = true
+
+  #     queries {
+  #       downsampling {
+  #         disabled         = false
+  #         gap_filling      = "GAP_FILLING_NULL"
+  #         grid_aggregation = "GRID_AGGREGATION_AVG"
+  #         max_points       = 100
+  #       }
+  #       target {
+  #         text_mode = true
+  #         query     = <<-EOT
+  #           non_negative_derivative({
+  #             project="folder__${var.yc_folder_id}",
+  #             cluster="default",
+  #             service="custom",
+  #             name="app_http_server_requests_seconds_count",
+  #             status=~"5.."
+  #           })
+  #         EOT
+  #       }
+  #     }
+
+  #     visualization_settings {
+  #       type = "VISUALIZATION_TYPE_LINE"
+  #       yaxis_settings {
+  #         left {
+  #           min       = 0
+  #           title     = "Requests / second"
+  #           precision = 2
+  #           type        = "YAXIS_TYPE_LINEAR"
+  #           unit_format = "UNIT_NONE"
+  #         }
+  #       }
+  #     }
+  #   }
+  #   position {
+  #     h = 15
+  #     w = 49
+  #     x = 50
+  #     y = 0
+  #   }
+  # }
+
+  # widgets {
+  #   chart {
+  #     description    = "Cumulative container restart count by pod and container"
+  #     title          = "Container restarts"
+  #     display_legend = true
+
+  #     queries {
+  #       downsampling {
+  #         disabled         = false
+  #         gap_filling      = "GAP_FILLING_PREVIOUS"
+  #         grid_aggregation = "GRID_AGGREGATION_LAST"
+  #         max_points       = 100
+  #       }
+  #       target {
+  #         text_mode = true
+  #         query     = <<-EOT
+  #           {
+  #             project="folder__${var.yc_folder_id}",
+  #             service="__managed-kubernetes__",
+  #             name="container.restart_count",
+  #             cluster_id="${yandex_kubernetes_cluster.k8s.id}",
+  #             namespace="bulletin-board",
+  #             pod=~"bulletin-board-deployment-.*"
+  #           }
+  #         EOT
+  #       }
+  #     }
+
+  #     visualization_settings {
+  #       type = "VISUALIZATION_TYPE_LINE"
+  #       yaxis_settings {
+  #         left {
+  #           min       = 0
+  #           title     = "Restarts"
+  #           precision = 0
+  #           type        = "YAXIS_TYPE_LINEAR"
+  #           unit_format = "UNIT_NONE"
+  #         }
+  #       }
+  #     }
+  #   }
+  #   position {
+  #     h = 15
+  #     w = 49
+  #     x = 0
+  #     y = 16
+  #   }
+  # }
+
+  widgets {
+    text {
+      text = "Application logs: https://monium.yandex.cloud"
+    }
+    position {
+      h = 6
+      w = 49
+      x = 50
+      y = 16
+    }
+  }
 }
 
