@@ -61,7 +61,3 @@ terraform/*.tfvars.json
 terraform/secret.*
 terraform/authorized_key.json
 terraform/*.backup
-
-### Kubernetes ###
-k8s/secret*
-k8s/templates/secret*

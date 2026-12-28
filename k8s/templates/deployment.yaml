@@ -4,7 +4,7 @@ metadata:
   name: bulletin-board-deployment
   namespace: bulletin-board
 spec:
-  replicas: 2
+  replicas: {{ .Values.deployment.replicas }}
 
   strategy:
     type: RollingUpdate
@@ -27,7 +27,7 @@ spec:
         # Application
 
         - name: app
-          image: mrac04/bulletin-board:latest
+          image: {{ .Values.deployment.app.app_image }}
           imagePullPolicy: Always
 
           ports:
@@ -44,45 +44,45 @@ spec:
 
           resources:
             requests:
-              cpu: 250m
-              memory: 512Mi
+              cpu: {{ .Values.deployment.app.resources.requests.cpu }}
+              memory: {{ .Values.deployment.app.resources.requests.memory }}
             limits:
-              cpu: 1000m
-              memory: 1Gi
+              cpu: {{ .Values.deployment.app.resources.limits.cpu }}
+              memory: {{ .Values.deployment.app.resources.limits.memory }}
 
           readinessProbe:
             httpGet:
-              path: /actuator/health/readiness
+              path: {{ .Values.deployment.app.readinessProbe.path }}
               port: management
-            initialDelaySeconds: 30
-            periodSeconds: 10
+            initialDelaySeconds: {{ .Values.deployment.app.readinessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.deployment.app.readinessProbe.periodSeconds }}
 
           livenessProbe:
             httpGet:
-              path: /actuator/health/liveness
+              path: {{ .Values.deployment.app.livenessProbe.path }}
               port: management
-            initialDelaySeconds: 60
-            periodSeconds: 20
+            initialDelaySeconds: {{ .Values.deployment.app.livenessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.deployment.app.livenessProbe.periodSeconds }}
 
         # Nginx reverse proxy
 
         - name: nginx
-          image: nginx:stable
+          image: {{ .Values.deployment.nginx.nginx_image }}
           ports:
             - name: nginx-http
               containerPort: 80
 
           resources:
             requests:
-              cpu: 50m
-              memory: 64Mi
+              cpu: {{ .Values.deployment.nginx.resources.requests.cpu }}
+              memory: {{ .Values.deployment.nginx.resources.requests.memory }}
             limits:
-              cpu: 200m
-              memory: 128Mi
+              cpu: {{ .Values.deployment.nginx.resources.limits.cpu }}
+              memory: {{ .Values.deployment.nginx.resources.limits.memory }}
 
           volumeMounts:
             - name: nginx-config
-              mountPath: /etc/nginx/conf.d/default.conf
+              mountPath: {{ .Values.deployment.nginx.config_mount_path }}
               subPath: default.conf
 
           readinessProbe:

@@ -374,6 +374,7 @@ resource "yandex_monitoring_dashboard" "cpu_dashboard" {
 
   widgets {
     chart {
+      chart_id       = "cpu-nodes"
       description    = "CPU Nodes Usage"
       title          = "CPU Usage, %"
       display_legend = true
@@ -389,16 +390,16 @@ resource "yandex_monitoring_dashboard" "cpu_dashboard" {
           text_mode = true
           query     = <<-EOT
     non_negative_derivative(
-      {project="folder__b1g9mu82ledrgsplj3oi",
+      {project="folder__${var.yc_folder_id}",
        service="__managed-kubernetes__",
        name="node.cpu.core_usage_time",
-      cluster_id="catb94hlbl601vlkk22u",
-       node=~"cl1skqn7bqg42emmrui3-awar"}
-    ) / {project="folder__b1g9mu82ledrgsplj3oi",
+      cluster_id="${yandex_kubernetes_cluster.k8s.id}",
+       node=~"{{node}}"}
+    ) / {project="folder__${var.yc_folder_id}",
          service="__managed-kubernetes__",
          name="node.cpu.total_cores",
-         cluster_id="catb94hlbl601vlkk22u",
-         node=~"cl1skqn7bqg42emmrui3-awar"} * 100
+         cluster_id="${yandex_kubernetes_cluster.k8s.id}",
+         node=~"{{node}}"} * 100
   EOT
         }
       }
@@ -418,7 +419,7 @@ resource "yandex_monitoring_dashboard" "cpu_dashboard" {
     }
     position {
       h = 15
-      w = 25
+      w = 50
       x = 0
       y = 0
     }
@@ -433,76 +434,24 @@ resource "yandex_monitoring_dashboard" "memory_dashboard" {
   folder_id   = var.yc_folder_id
 
   parametrization {
-  selectors = "project=\"folder__${var.yc_folder_id}\", service=\"__managed-kubernetes__\", cluster_id=\"${yandex_kubernetes_cluster.k8s.id}\""
-  parameters {
-    id          = "node"
-    title       = "Node"
-    description = "Choose node for view"
-    label_values {
-      label_key       = "node"
-      selectors       = "project=\"folder__${var.yc_folder_id}\", service=\"__managed-kubernetes__\", cluster_id=\"${yandex_kubernetes_cluster.k8s.id}\""
-      folder_id       = var.yc_folder_id
-      multiselectable = true
+    selectors = "project=\"folder__${var.yc_folder_id}\", service=\"__managed-kubernetes__\", cluster_id=\"${yandex_kubernetes_cluster.k8s.id}\""
+    parameters {
+      id          = "node"
+      title       = "Node"
+      description = "Choose node for view"
+      label_values {
+        label_key       = "node"
+        selectors       = "project=\"folder__${var.yc_folder_id}\", service=\"__managed-kubernetes__\", cluster_id=\"${yandex_kubernetes_cluster.k8s.id}\""
+        folder_id       = var.yc_folder_id
+        multiselectable = true
+      }
     }
   }
-}
-  # BROKING
-  # widgets {
-  #   chart {
-  #     description    = "Memory Nodes Usage"
-  #     title          = "Memory Usage, bytes"
-  #     display_legend = true
-
-  #     queries {
-  #       downsampling {
-  #         disabled         = false
-  #         gap_filling      = "GAP_FILLING_NULL"
-  #         grid_aggregation = "GRID_AGGREGATION_AVG"
-  #         max_points       = 100
-  #       }
-  #       target {
-  #         query = "{name=\"node.memory.used_bytes\", service=\"managed-kubernetes\", cluster_id=\"${yandex_kubernetes_cluster.k8s.id}\", node=~\"$node\"}"
-  #       }
-  #     }
-
-  #     queries {
-  #       downsampling {
-  #         disabled         = false
-  #         gap_filling      = "GAP_FILLING_NULL"
-  #         grid_aggregation = "GRID_AGGREGATION_AVG"
-  #         max_points       = 100
-  #       }
-  #       target {
-  #         query = "{name=\"node.memory.total_bytes\", service=\"managed-kubernetes\", cluster_id=\"${yandex_kubernetes_cluster.k8s.id}\", node=~\"$node\"}"
-  #       }
-  #     }
-
-  #     visualization_settings {
-  #       type = "VISUALIZATION_TYPE_LINE"
-  #       yaxis_settings {
-  #         left {
-  #           min         = 0
-  #           title       = "Memory, bytes"
-  #           precision   = 2
-  #           type        = "YAXIS_TYPE_LINEAR"
-  #           unit_format = "UNIT_BYTES_IEC_PER_SECOND"
-  #         }
-  #       }
-  #     }
-  #   }
-  #   position {
-  #     h = 50
-  #     w = 100
-  #     x = 0
-  #     y = 0
-  #   }
-  # }
-
-
   widgets {
     chart {
-      description    = "CPU Nodes Usage"
-      title          = "CPU Usage, %"
+      chart_id       = "ram-nodes"
+      description    = "RAM Nodes Usage"
+      title          = "RAM Usage, %"
       display_legend = true
 
       queries {
@@ -515,10 +464,18 @@ resource "yandex_monitoring_dashboard" "memory_dashboard" {
         target {
           text_mode = true
           query     = <<-EOT
-            A: {project="folder__${var.yc_folder_id}", service="managed-kubernetes", name="node.cpu.core_usage_time", cluster_id="${yandex_kubernetes_cluster.k8s.id}", node="{{node}}"}
-            B: {project="folder__${var.yc_folder_id}", service="managed-kubernetes", name="node.cpu.total_cores", cluster_id="${yandex_kubernetes_cluster.k8s.id}", node="{{node}}"}
-            C: non_negative_derivative(A) / B / 10
-          EOT
+    non_negative_derivative(
+      {project="folder__${var.yc_folder_id}",
+       service="__managed-kubernetes__",
+       name="node.memory.used_bytes",
+      cluster_id="${yandex_kubernetes_cluster.k8s.id}",
+       node=~"{{node}}"}
+    ) / {project="folder__${var.yc_folder_id}",
+         service="__managed-kubernetes__",
+         name="node.memory.total_bytes",
+         cluster_id="${yandex_kubernetes_cluster.k8s.id}",
+         node=~"{{node}}"} * 100
+  EOT
         }
       }
 
@@ -527,7 +484,7 @@ resource "yandex_monitoring_dashboard" "memory_dashboard" {
         yaxis_settings {
           left {
             min         = 0
-            title       = "CPU usage, %"
+            title       = "RAM usage, %"
             precision   = 2
             type        = "YAXIS_TYPE_LINEAR"
             unit_format = "UNIT_PERCENT"
@@ -536,7 +493,7 @@ resource "yandex_monitoring_dashboard" "memory_dashboard" {
       }
     }
     position {
-      h = 50
+      h = 15
       w = 50
       x = 0
       y = 0
@@ -544,34 +501,19 @@ resource "yandex_monitoring_dashboard" "memory_dashboard" {
   }
 }
 
-  # Available pods
+  # Available app pods
 resource "yandex_monitoring_dashboard" "pods_dashboard" {
-  name        = "pods-count"
-  description = "Pods count"
-  title       = "Pods Count"
+  name        = "app-pods"
+  description = "Available application pods count"
+  title       = "Available app pods"
   folder_id   = var.yc_folder_id
-
-  parametrization {
-    selectors = "project=\"folder__${var.yc_folder_id}\", service=\"__managed-kubernetes__\", cluster_id=\"${yandex_kubernetes_cluster.k8s.id}\""
-    parameters {
-      id          = "namespace"
-      title       = "Namespace"
-      description = "Choose namespace"
-      label_values {
-        label_key       = "namespace"
-        selectors       = "project=\"folder__${var.yc_folder_id}\", service=\"__managed-kubernetes__\", cluster_id=\"${yandex_kubernetes_cluster.k8s.id}\""
-        folder_id       = var.yc_folder_id
-        multiselectable = true
-      }
-    }
-  }
 
   widgets {
     chart {
+      chart_id       = "up-pods"
       description    = "Running pods (current count)"
       title          = "Pods count"
-      display_legend = false
-      freeze         = "FREEZE_DURATION_HOUR"
+      display_legend = true
 
       queries {
         downsampling {
@@ -584,22 +526,22 @@ resource "yandex_monitoring_dashboard" "pods_dashboard" {
           text_mode = true
           query     = <<-EOT
             series_count(
-              {project="folder__${var.yc_folder_id}",
-              service="__managed-kubernetes__",
-              name="pod.memory.used_bytes",
-              cluster_id="${yandex_kubernetes_cluster.k8s.id}",
-              namespace=~"{{namespace}}"}
+            {cluster = "default",
+             service = "__managed-kubernetes__",
+             name = "pod.memory.used_bytes",
+             namespace = "bulletin-board",
+             pod = "bulletin-board-deployment-*"}
             )
           EOT
         }
       }
 
       visualization_settings {
-        type = "VISUALIZATION_TYPE_POINTS"
+        type = "VISUALIZATION_TYPE_LINE"
         yaxis_settings {
           left {
             min         = 0
-            title       = "Pods"
+            title       = "Application Pods"
             precision   = 0
             type        = "YAXIS_TYPE_LINEAR"
             unit_format = "UNIT_NONE"
@@ -609,13 +551,15 @@ resource "yandex_monitoring_dashboard" "pods_dashboard" {
     }
     position {
       h = 15
-      w = 25
+      w = 50
       x = 0
       y = 0
     }
   }
+
 }
 
+  # App metrics
 resource "yandex_monitoring_dashboard" "application_dashboard" {
   name        = "bulletin-board-application"
   description = "Application latency, server errors, container restarts, and logs"
@@ -624,6 +568,7 @@ resource "yandex_monitoring_dashboard" "application_dashboard" {
 
   widgets {
     chart {
+      chart_id       = "app-metrics"
       description    = "Average HTTP request latency from Prometheus histogram sum/count"
       title          = "Average request latency, seconds"
       display_legend = true

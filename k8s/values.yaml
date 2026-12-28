@@ -1,0 +1,79 @@
+deployment:
+  replicas: 3
+  app:
+    app_image: mrac04/bulletin-board:latest
+    resources:
+      requests:
+        cpu: 250m
+        memory: 512Mi
+      limits:
+        cpu: 1000m
+        memory: 1Gi
+    readinessProbe:
+      path: /actuator/health/readiness
+      initialDelaySeconds: 30
+      periodSeconds: 10
+    livenessProbe:
+      path: /actuator/health/liveness
+      initialDelaySeconds: 60
+      periodSeconds: 20
+
+  nginx:
+    nginx_image: nginx:stable
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        cpu: 200m
+        memory: 128Mi
+    config_mount_path: /etc/nginx/conf.d/default.conf
+    readinessProbe:
+      path: /nginx-health
+      initialDelaySeconds: 5
+      periodSeconds: 10
+    livenessProbe:
+      path: /nginx-health
+      initialDelaySeconds: 10
+      periodSeconds: 20
+
+daemonset:
+  image: cr.yandex/yc/unified-agent:latest
+  resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        cpu: 200m
+        memory: 128Mi
+  proc_path: /var/node_proc
+  sys_path: /var/node_sys
+  config_path: /etc/yandex/unified_agent/config.yml
+  startupProbe:
+      failureThreshold: 30
+      periodSeconds: 2
+  livenessProbe:
+    periodSeconds: 20
+    timeoutSeconds: 3
+    failureThreshold: 3
+
+PodDisruptionBudget:
+  minAvailable: 2
+
+app_configmap:
+  spring_profile: "prod"
+
+secrets:
+  # yandex cloud
+  yc_folder_id: ""
+  # database
+  database_host: ""
+  database_name: ""
+  database_username: ""
+  database_password: ""
+  # s3-bucket
+  s3_bucket: ""
+  s3_region: ""
+  s3_endpoint: ""
+  s3_access_key: ""
+  s3_secret_key: ""

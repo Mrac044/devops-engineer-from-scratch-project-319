@@ -42,6 +42,22 @@ terraform-apply:
 terraform-destroy:
 	cd "$(TF_DIR)" && terraform destroy
 
+hm-lint:
+	helm lint $(K8S_DIR)
+
+hm-tpl:
+	helm template $(K8S_DIR)
+
+# hm-upgrade:
+# 	@set -eu; \
+# 	tmp=$$(mktemp); chmod 600 $$tmp; \
+# 	terraform output -json | jq '{ secrets: { \
+# 		db_host: .database_host.value, \
+# 		db_passwd: .database_password.value \
+# 	} }' > $$tmp; \
+# 	helm upgrade --install app ./k8s/bulletin-board -n ns -f $$tmp --atomic; \
+# 	rm -f $$tmp
+
 # requires kubectl config
 k8s-rollout-deploy:
 	kubectl -n bulletin-board rollout restart deployment/bulletin-board-deployment

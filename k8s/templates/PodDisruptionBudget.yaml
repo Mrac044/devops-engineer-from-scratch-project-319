@@ -4,7 +4,7 @@ metadata:
   name: bulletin-board-poddisrutionbudget
   namespace: bulletin-board
 spec:
-  minAvailable: 2
+  minAvailable: {{ .Values.PodDisruptionBudget.minAvailable }}
   selector:
     matchLabels:
       app: bulletin-board

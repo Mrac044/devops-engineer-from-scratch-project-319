@@ -9,7 +9,7 @@ data:
         listen 80;
         server_name _;
 
-      location = /nginx-health {
+      location = {{ .Values.deployment.nginx.readinessProbe.path }} {
         access_log off;
         return 200 "ok\n";
       }

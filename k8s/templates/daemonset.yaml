@@ -18,37 +18,37 @@ spec:
     spec:
       containers:
         - name: unified-agent
-          image: cr.yandex/yc/unified-agent:latest
+          image: {{ .Values.daemonset.image }}
           command: ["/usr/bin/unified_agent"]
           resources:
             requests:
-              cpu: 50m
-              memory: 64Mi
+              cpu: {{ .Values.daemonset.resources.requests.cpu }}
+              memory: {{ .Values.daemonset.resources.requests.memory }}
             limits:
-              cpu: 200m
-              memory: 128Mi
+              cpu: {{ .Values.daemonset.resources.limits.cpu }}
+              memory: {{ .Values.daemonset.resources.limits.cpu }}
           volumeMounts:
           - name: proc
-            mountPath: /var/node_proc
+            mountPath: {{ .Values.daemonset.proc_path }}
             readOnly: true
           - name: sys
-            mountPath: /var/node_sys
+            mountPath: {{ .Values.daemonset.sys_path }}
             readOnly: true
           - name: config
-            mountPath: /etc/yandex/unified_agent/config.yml
+            mountPath: {{ .Values.daemonset.config_path }}
             subPath: config.yml
             readOnly: true
           startupProbe:
             tcpSocket:
               port: 16241
-            failureThreshold: 30
-            periodSeconds: 2
+            failureThreshold: {{ .Values.daemonset.startupProbe.failureThreshold }}
+            periodSeconds: {{ .Values.daemonset.startupProbe.periodSeconds }}
           livenessProbe:
             tcpSocket:
               port: 16241
-            periodSeconds: 20
-            timeoutSeconds: 3
-            failureThreshold: 3
+            periodSeconds: {{ .Values.daemonset.startupProbe.periodSeconds }}
+            timeoutSeconds: {{ .Values.daemonset.startupProbe.timeoutSeconds }}
+            failureThreshold: {{ .Values.daemonset.startupProbe.failureThreshold }}
           
       volumes:
         - name: proc

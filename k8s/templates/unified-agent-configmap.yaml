@@ -75,7 +75,7 @@ data:
           output:
             plugin: yc_metrics
             config:
-              folder_id: ${FOLDER_ID}
+              folder_id: {{ .Values.secrets.yc_folder_id }}
               iam:
                 cloud_meta: {}
 
@@ -84,15 +84,15 @@ data:
       #     output:
       #       plugin: yc_logs
       #       config:
-      #         folder_id: ${FOLDER_ID}
+      #         folder_id: {{ .Values.secrets.yc_folder_id }}
       #         iam:
       #               cloud_meta: {}
 
-    pipes:
-      - name: input_metrics
-        pipe:
-          - storage:
-              storage_ref: main
+    # pipes:
+    #   - name: input_metrics
+    #     pipe:
+    #       - storage:
+    #           storage_ref: main
 
       # - name: input_logs
       #   pipe:
