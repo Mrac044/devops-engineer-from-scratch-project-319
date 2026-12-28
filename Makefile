@@ -56,39 +56,39 @@ hm-upgrade:
 	rm -f $$tmp
 
 # requires kubectl config
-k8s-rollout-deploy:
-	kubectl -n bulletin-board rollout restart deployment/bulletin-board-deployment
+# k8s-rollout-deploy:
+# 	kubectl -n bulletin-board rollout restart deployment/bulletin-board-deployment
 
-k8s-rollout-agent:
-	kubectl -n bulletin-board rollout restart daemonset/unified-agent-daemonset
+# k8s-rollout-agent:
+# 	kubectl -n bulletin-board rollout restart daemonset/unified-agent-daemonset
 
-k8s-configmap: envfile
-	@set -eu; \
-	command -v kubectl >/dev/null; \
-	command -v envsubst >/dev/null; \
-	while IFS='=' read -r key value; do export "$$key=$$value"; done < "$(PROJECT_ROOT)/.env"; \
-	export DB_HOST DB_NAME S3_BUCKET S3_REGION S3_ENDPOINT; \
-	envsubst '$${DB_HOST} $${DB_NAME} $${S3_BUCKET} $${S3_REGION} $${S3_ENDPOINT}' < "$(K8S_DIR)/templates/app-configmap.yml.tpl" | kubectl apply -f -; \
-	FOLDER_ID="$$(cd "$(TF_DIR)" && printf '%s\n' 'var.yc_folder_id' | terraform console -var-file="yc_id's.auto.tfvars" | sed -e 's/^"//' -e 's/"$$//')"; \
-	test -n "$$FOLDER_ID"; \
-	export FOLDER_ID; \
-	envsubst '$${FOLDER_ID}' < "$(K8S_DIR)/templates/unified-agent-configmap.yml.tpl" | kubectl apply -f -
+# k8s-configmap: envfile
+# 	@set -eu; \
+# 	command -v kubectl >/dev/null; \
+# 	command -v envsubst >/dev/null; \
+# 	while IFS='=' read -r key value; do export "$$key=$$value"; done < "$(PROJECT_ROOT)/.env"; \
+# 	export DB_HOST DB_NAME S3_BUCKET S3_REGION S3_ENDPOINT; \
+# 	envsubst '$${DB_HOST} $${DB_NAME} $${S3_BUCKET} $${S3_REGION} $${S3_ENDPOINT}' < "$(K8S_DIR)/templates/app-configmap.yml.tpl" | kubectl apply -f -; \
+# 	FOLDER_ID="$$(cd "$(TF_DIR)" && printf '%s\n' 'var.yc_folder_id' | terraform console -var-file="yc_id's.auto.tfvars" | sed -e 's/^"//' -e 's/"$$//')"; \
+# 	test -n "$$FOLDER_ID"; \
+# 	export FOLDER_ID; \
+# 	envsubst '$${FOLDER_ID}' < "$(K8S_DIR)/templates/unified-agent-configmap.yml.tpl" | kubectl apply -f -
 
-k8s-secret: envfile
-	@set -eu; \
-	command -v kubectl >/dev/null; \
-	command -v envsubst >/dev/null; \
-	while IFS='=' read -r key value; do export "$$key=$$value"; done < "$(PROJECT_ROOT)/.env"; \
-	export DB_USERNAME DB_PASSWORD S3_ACCESS_KEY S3_SECRET_KEY; \
-	envsubst '$${DB_USERNAME} $${DB_PASSWORD} $${S3_ACCESS_KEY} $${S3_SECRET_KEY}' < "$(K8S_DIR)/templates/secret.yml.tpl" | kubectl apply -f -
+# k8s-secret: envfile
+# 	@set -eu; \
+# 	command -v kubectl >/dev/null; \
+# 	command -v envsubst >/dev/null; \
+# 	while IFS='=' read -r key value; do export "$$key=$$value"; done < "$(PROJECT_ROOT)/.env"; \
+# 	export DB_USERNAME DB_PASSWORD S3_ACCESS_KEY S3_SECRET_KEY; \
+# 	envsubst '$${DB_USERNAME} $${DB_PASSWORD} $${S3_ACCESS_KEY} $${S3_SECRET_KEY}' < "$(K8S_DIR)/templates/secret.yml.tpl" | kubectl apply -f -
 
-k8s-apply: envfile
-	make envfile
-	kubectl apply -f "$(K8S_DIR)/namespace.yml"
-	$(MAKE) k8s-configmap
-	$(MAKE) k8s-secret
-	kubectl apply -f "$(K8S_DIR)/deployment.yml"
-	kubectl apply -f "$(K8S_DIR)/service.yml"
-	kubectl apply -f "$(K8S_DIR)/nginx-configmap.yml"
-	kubectl apply -f "$(K8S_DIR)/PodDisruptionBudget.yml"
-	kubectl apply -f "$(K8S_DIR)/daemonset.yml"
+# k8s-apply: envfile
+# 	make envfile
+# 	kubectl apply -f "$(K8S_DIR)/namespace.yml"
+# 	$(MAKE) k8s-configmap
+# 	$(MAKE) k8s-secret
+# 	kubectl apply -f "$(K8S_DIR)/deployment.yml"
+# 	kubectl apply -f "$(K8S_DIR)/service.yml"
+# 	kubectl apply -f "$(K8S_DIR)/nginx-configmap.yml"
+# 	kubectl apply -f "$(K8S_DIR)/PodDisruptionBudget.yml"
+# 	kubectl apply -f "$(K8S_DIR)/daemonset.yml"
