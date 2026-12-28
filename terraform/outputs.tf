@@ -1,3 +1,9 @@
+# Output for Helm
+output "yc_folder_id" {
+  value = var.yc_folder_id
+}
+
+# Outputs S3_Bucket
 output "s3_access_key" {
   description = "Access key for application Object Storage"
   value       = yandex_iam_service_account_static_access_key.app.access_key
@@ -25,6 +31,7 @@ output "s3_endpoint" {
   value       = "https://storage.yandexcloud.net"
 }
 
+# Outputs Database
 output "database_host" {
   description = "Read-write endpoint for the Managed PostgreSQL cluster"
   value       = "c-${module.yandex_postgresql.cluster_id}.rw.mdb.yandexcloud.net"

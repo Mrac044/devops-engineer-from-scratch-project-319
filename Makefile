@@ -48,15 +48,12 @@ hm-lint:
 hm-tpl:
 	helm template $(K8S_DIR)
 
-# hm-upgrade:
-# 	@set -eu; \
-# 	tmp=$$(mktemp); chmod 600 $$tmp; \
-# 	terraform output -json | jq '{ secrets: { \
-# 		db_host: .database_host.value, \
-# 		db_passwd: .database_password.value \
-# 	} }' > $$tmp; \
-# 	helm upgrade --install app ./k8s/bulletin-board -n ns -f $$tmp --atomic; \
-# 	rm -f $$tmp
+hm-upgrade:
+	@set -eu; \
+	tmp=$$(mktemp) && chmod 600 $$tmp && \
+	terraform -chdir=$(TF_DIR) output -json | jq '{secrets: {yc_folder_id: .yc_folder_id.value, database_host: .database_host.value, database_name: .database_name.value, database_username: .database_username.value, database_password: .database_password.value, s3_bucket: .s3_bucket.value, s3_region: .s3_region.value, s3_endpoint: .s3_endpoint.value, s3_access_key: .s3_access_key.value, s3_secret_key: .s3_secret_key.value}}' > $$tmp && \
+	helm upgrade --install app $(K8S_DIR) -n bulletin-board --create-namespace -f $$tmp --atomic && \
+	rm -f $$tmp
 
 # requires kubectl config
 k8s-rollout-deploy:
