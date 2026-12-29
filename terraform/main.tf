@@ -223,7 +223,7 @@ resource "yandex_kubernetes_cluster" "k8s" {
 
   release_channel = "STABLE"
 
-  cluster_ipv4_ranges = ["10.20.0.0/16"]
+  cluster_ipv4_range = ["10.20.0.0/16"]
   service_ipv4_range = "10.30.0.0/16"
 
   depends_on = [
